@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ML Experiment Dashboard — Fruits Classification</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;700;800&display=swap');
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --surface2: #1a1a26;
+    --border: #2a2a3e;
+    --text: #e8e8f0;
+    --muted: #6b6b88;
+    --accent1: #7c3aed;   /* purple — DNN */
+    --accent2: #0ea5e9;   /* sky — CNN */
+    --accent3: #10b981;   /* emerald — CNN_AUG */
+    --accent4: #f59e0b;   /* amber — Transfer Learning */
+    --accent5: #f43f5e;   /* rose — danger/FNR */
+    --good: #10b981;
+    --warn: #f59e0b;
+    --bad: #f43f5e;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── HEADER ── */
+  .header {
+    background: linear-gradient(135deg, #0d0d1a 0%, #12122a 50%, #0a0a14 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 2rem 2.5rem 1.5rem;
+    position: relative;
+    overflow: hidden;
+  }
+  .header::before {
+    content: '';
+    position: absolute;
+    top: -60px; right: -60px;
+    width: 300px; height: 300px;
+    background: radial-gradient(circle, rgba(124,58,237,0.15) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .header-top { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
+  .header h1 {
+    font-size: clamp(1.4rem, 3vw, 2rem);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    background: linear-gradient(135deg, #a78bfa, #38bdf8, #34d399);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .header p { color: var(--muted); font-size: 0.85rem; margin-top: 0.25rem; font-family: 'Space Mono', monospace; }
+  .total-badge {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.5rem 1rem;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--accent4);
+    white-space: nowrap;
+  }
+
+  /* ── KPI CARDS ── */
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 1px;
+    background: var(--border);
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+  .kpi {
+    background: var(--surface);
+    padding: 1.2rem 1.4rem;
+    position: relative;
+    overflow: hidden;
+    transition: background 0.2s;
+  }
+  .kpi:hover { background: var(--surface2); }
+  .kpi-label { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); font-family: 'Space Mono', monospace; }
+  .kpi-value { font-size: 1.7rem; font-weight: 800; margin-top: 0.2rem; letter-spacing: -0.03em; }
+  .kpi-sub { font-size: 0.7rem; color: var(--muted); margin-top: 0.15rem; font-family: 'Space Mono', monospace; }
+  .kpi-bar {
+    position: absolute;
+    bottom: 0; left: 0;
+    height: 3px;
+    background: currentColor;
+    opacity: 0.5;
+    transition: width 1s ease;
+  }
+
+  /* ── LAYOUT ── */
+  .main { padding: 1.5rem 2rem; display: flex; flex-direction: column; gap: 1.5rem; }
+
+  /* ── FILTERS ── */
+  .filters-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.2rem 1.4rem;
+  }
+  .filters-title {
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    margin-bottom: 1rem;
+  }
+  .filters-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.2rem;
+    align-items: flex-end;
+  }
+  .filter-group { display: flex; flex-direction: column; gap: 0.4rem; }
+  .filter-group label { font-size: 0.7rem; color: var(--muted); font-family: 'Space Mono', monospace; text-transform: uppercase; letter-spacing: 0.08em; }
+  .chip-row { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .chip {
+    padding: 0.3rem 0.75rem;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    font-size: 0.72rem;
+    font-family: 'Space Mono', monospace;
+    cursor: pointer;
+    transition: all 0.15s;
+    user-select: none;
+  }
+  .chip:hover { border-color: var(--accent1); color: var(--text); }
+  .chip.active { color: var(--bg); font-weight: 700; border-color: transparent; }
+  .chip[data-group="model"].active { background: var(--accent1); }
+  .chip[data-group="optimizer"].active { background: var(--accent2); }
+  .chip[data-group="lr"].active { background: var(--accent3); }
+  .chip[data-group="bs"].active { background: var(--accent4); }
+  .chip[data-group="frozen"].active { background: var(--accent5); }
+
+  .filter-actions { display: flex; gap: 0.5rem; margin-left: auto; align-items: flex-end; }
+  .btn {
+    padding: 0.4rem 0.9rem;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    font-size: 0.7rem;
+    font-family: 'Space Mono', monospace;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn:hover { background: var(--surface2); color: var(--text); }
+  .btn-primary { background: var(--accent1); border-color: var(--accent1); color: white; }
+  .btn-primary:hover { opacity: 0.85; }
+
+  .results-count {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--accent3);
+    margin-top: 0.8rem;
+    padding-top: 0.8rem;
+    border-top: 1px solid var(--border);
+  }
+
+  /* ── SECTION HEADERS ── */
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+  }
+  .section-title { font-size: 0.85rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text); }
+  .section-line { flex: 1; height: 1px; background: var(--border); }
+  .section-badge {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    padding: 0.2rem 0.5rem;
+    border-radius: 4px;
+    background: var(--surface2);
+    color: var(--muted);
+    border: 1px solid var(--border);
+  }
+
+  /* ── CHARTS ROW ── */
+  .charts-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 1rem;
+  }
+  .chart-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.2rem;
+  }
+  .chart-label {
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    margin-bottom: 1rem;
+  }
+
+  /* ── BAR CHARTS (CSS) ── */
+  .bar-chart { display: flex; flex-direction: column; gap: 0.55rem; }
+  .bar-row { display: flex; align-items: center; gap: 0.6rem; font-size: 0.72rem; }
+  .bar-name { width: 90px; text-align: right; color: var(--muted); font-family: 'Space Mono', monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 0; }
+  .bar-track { flex: 1; background: var(--surface2); border-radius: 3px; height: 16px; position: relative; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 3px; transition: width 0.8s cubic-bezier(0.4,0,0.2,1); display: flex; align-items: center; justify-content: flex-end; padding-right: 6px; font-size: 0.6rem; font-weight: 700; color: white; font-family: 'Space Mono', monospace; }
+  .bar-val { width: 42px; text-align: left; color: var(--text); font-family: 'Space Mono', monospace; font-size: 0.68rem; }
+
+  /* ── SCATTER PLOT ── */
+  .scatter-container { position: relative; width: 100%; }
+  canvas.scatter { width: 100%; border-radius: 6px; }
+
+  /* ── DATA TABLE ── */
+  .table-wrapper {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .table-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.9rem 1.2rem;
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+  .search-box {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.35rem 0.8rem;
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.72rem;
+    width: 220px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .search-box:focus { border-color: var(--accent1); }
+  .search-box::placeholder { color: var(--muted); }
+
+  .sort-select {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.35rem 0.7rem;
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.72rem;
+    outline: none;
+    cursor: pointer;
+  }
+
+  .table-scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.72rem; }
+  thead { position: sticky; top: 0; z-index: 2; }
+  th {
+    background: var(--surface2);
+    padding: 0.65rem 0.9rem;
+    text-align: left;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.6rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    white-space: nowrap;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    user-select: none;
+    transition: color 0.15s;
+  }
+  th:hover { color: var(--text); }
+  th.sorted { color: var(--accent1); }
+  th .sort-arrow { margin-left: 4px; opacity: 0.5; }
+  th.sorted .sort-arrow { opacity: 1; }
+  tbody tr { border-bottom: 1px solid rgba(42,42,62,0.5); transition: background 0.1s; }
+  tbody tr:hover { background: var(--surface2); }
+  tbody tr:last-child { border-bottom: none; }
+  td { padding: 0.6rem 0.9rem; color: var(--text); white-space: nowrap; font-family: 'Space Mono', monospace; }
+  td.exp-id { color: var(--muted); font-size: 0.62rem; max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+
+  /* model badge */
+  .model-badge {
+    display: inline-block;
+    padding: 0.15rem 0.5rem;
+    border-radius: 4px;
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+  }
+  .badge-DNN { background: rgba(124,58,237,0.2); color: #a78bfa; }
+  .badge-CNN { background: rgba(14,165,233,0.2); color: #38bdf8; }
+  .badge-CNN_AUG { background: rgba(16,185,129,0.2); color: #34d399; }
+  .badge-TL { background: rgba(245,158,11,0.2); color: #fbbf24; }
+
+  /* metric cells */
+  .metric-cell { text-align: right; }
+  .metric-bar-cell { min-width: 110px; }
+  .inline-bar { display: flex; align-items: center; gap: 0.4rem; }
+  .inline-track { flex: 1; background: var(--surface2); border-radius: 2px; height: 6px; }
+  .inline-fill { height: 100%; border-radius: 2px; }
+  .inline-val { font-size: 0.65rem; min-width: 38px; text-align: right; }
+
+  /* frozen badge */
+  .frozen-tag { font-size: 0.6rem; padding: 0.1rem 0.4rem; border-radius: 3px; }
+  .frozen-yes { background: rgba(14,165,233,0.15); color: #38bdf8; }
+  .frozen-no { background: rgba(245,158,11,0.15); color: #fbbf24; }
+  .frozen-na { background: rgba(107,107,136,0.15); color: var(--muted); }
+
+  /* pagination */
+  .pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.8rem 1.2rem;
+    border-top: 1px solid var(--border);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.68rem;
+    color: var(--muted);
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .page-btns { display: flex; gap: 0.3rem; }
+  .page-btn {
+    padding: 0.25rem 0.55rem;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    font-size: 0.65rem;
+    font-family: 'Space Mono', monospace;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .page-btn:hover:not(:disabled) { background: var(--surface2); color: var(--text); }
+  .page-btn.active { background: var(--accent1); border-color: var(--accent1); color: white; }
+  .page-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+  /* ── DETAIL PANEL ── */
+  .detail-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.75);
+    backdrop-filter: blur(4px);
+    z-index: 100;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+  }
+  .detail-overlay.open { display: flex; }
+  .detail-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.8rem;
+    max-width: 600px;
+    width: 100%;
+    max-height: 90vh;
+    overflow-y: auto;
+    position: relative;
+  }
+  .detail-close {
+    position: absolute; top: 1rem; right: 1rem;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--muted);
+    width: 28px; height: 28px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; font-size: 1rem; line-height: 1;
+    transition: all 0.15s;
+  }
+  .detail-close:hover { background: var(--bad); color: white; border-color: var(--bad); }
+  .detail-title { font-size: 1rem; font-weight: 700; margin-bottom: 0.3rem; }
+  .detail-id { font-family: 'Space Mono', monospace; font-size: 0.65rem; color: var(--muted); margin-bottom: 1.5rem; }
+  .detail-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+  .detail-metric {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.8rem 1rem;
+  }
+  .detail-metric-label { font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); font-family: 'Space Mono', monospace; }
+  .detail-metric-value { font-size: 1.4rem; font-weight: 800; letter-spacing: -0.03em; margin-top: 0.2rem; }
+  .detail-metric-bar { height: 4px; border-radius: 2px; margin-top: 0.5rem; transition: width 0.8s ease; }
+
+  /* ── CATEGORY COMPARE ── */
+  .compare-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; }
+  .compare-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.2rem;
+    transition: border-color 0.2s, transform 0.2s;
+    cursor: pointer;
+  }
+  .compare-card:hover { transform: translateY(-2px); }
+  .compare-card.cat-DNN { border-top: 3px solid var(--accent1); }
+  .compare-card.cat-CNN { border-top: 3px solid var(--accent2); }
+  .compare-card.cat-CNN_AUG { border-top: 3px solid var(--accent3); }
+  .compare-card.cat-TL { border-top: 3px solid var(--accent4); }
+  .cat-label { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.1em; font-family: 'Space Mono', monospace; margin-bottom: 0.5rem; }
+  .cat-acc { font-size: 2rem; font-weight: 800; letter-spacing: -0.04em; }
+  .cat-sub { font-size: 0.65rem; color: var(--muted); font-family: 'Space Mono', monospace; margin-top: 0.1rem; }
+  .cat-sparkline { display: flex; gap: 2px; align-items: flex-end; height: 32px; margin-top: 0.8rem; }
+  .spark-bar { flex: 1; border-radius: 2px 2px 0 0; min-width: 3px; transition: height 0.5s ease; }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 640px) {
+    .main { padding: 1rem; }
+    .header { padding: 1.2rem; }
+    .kpi-strip { grid-template-columns: repeat(2, 1fr); }
+    .detail-metrics { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="header">
+  <div class="header-top">
+    <div>
+      <h1>ML Experiment Dashboard</h1>
+      <p>Fruits Classification · Intel Image Lab · 64 Experiments</p>
+    </div>
+    <div class="total-badge" id="totalBadge">64 / 64 experiments</div>
+  </div>
+</header>
+
+<!-- KPI STRIP -->
+<div class="kpi-strip" id="kpiStrip">
+  <div class="kpi">
+    <div class="kpi-label">Best Accuracy</div>
+    <div class="kpi-value" id="kpiBestAcc" style="color:#34d399">—</div>
+    <div class="kpi-sub" id="kpiBestModel">—</div>
+    <div class="kpi-bar" id="kpiBarAcc" style="color:#34d399"></div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Best F1 Score</div>
+    <div class="kpi-value" id="kpiBestF1" style="color:#a78bfa">—</div>
+    <div class="kpi-sub" id="kpiBestF1Model">—</div>
+    <div class="kpi-bar" style="color:#a78bfa; width:85%"></div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Avg Accuracy</div>
+    <div class="kpi-value" id="kpiAvgAcc" style="color:#38bdf8">—</div>
+    <div class="kpi-sub" id="kpiVisibleCount">across all experiments</div>
+    <div class="kpi-bar" id="kpiBarAvg" style="color:#38bdf8"></div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Best Specificity</div>
+    <div class="kpi-value" id="kpiBestSpec" style="color:#fbbf24">—</div>
+    <div class="kpi-sub" id="kpiBestSpecModel">—</div>
+    <div class="kpi-bar" id="kpiBarSpec" style="color:#fbbf24"></div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Top Optimizer</div>
+    <div class="kpi-value" id="kpiTopOpt" style="color:#f87171;font-size:1.2rem">—</div>
+    <div class="kpi-sub" id="kpiTopOptAcc">avg accuracy</div>
+    <div class="kpi-bar" style="color:#f87171; width:78%"></div>
+  </div>
+</div>
+
+<!-- MAIN -->
+<main class="main">
+
+  <!-- CATEGORY COMPARE -->
+  <section>
+    <div class="section-header">
+      <span class="section-title">Category Overview</span>
+      <div class="section-line"></div>
+      <span class="section-badge">4 groups</span>
+    </div>
+    <div class="compare-grid" id="compareGrid"></div>
+  </section>
+
+  <!-- FILTERS -->
+  <section>
+    <div class="section-header">
+      <span class="section-title">Filters</span>
+      <div class="section-line"></div>
+    </div>
+    <div class="filters-panel">
+      <div class="filters-title">Filter experiments by attribute</div>
+      <div class="filters-grid">
+        <div class="filter-group">
+          <label>Model</label>
+          <div class="chip-row" id="filterModel"></div>
+        </div>
+        <div class="filter-group">
+          <label>Optimizer</label>
+          <div class="chip-row" id="filterOptimizer"></div>
+        </div>
+        <div class="filter-group">
+          <label>Learning Rate</label>
+          <div class="chip-row" id="filterLR"></div>
+        </div>
+        <div class="filter-group">
+          <label>Batch Size</label>
+          <div class="chip-row" id="filterBS"></div>
+        </div>
+        <div class="filter-group">
+          <label>Frozen (TL)</label>
+          <div class="chip-row" id="filterFrozen"></div>
+        </div>
+        <div class="filter-actions">
+          <button class="btn" onclick="resetFilters()">Reset</button>
+        </div>
+      </div>
+      <div class="results-count" id="resultsCount">Showing 64 of 64 experiments</div>
+    </div>
+  </section>
+
+  <!-- CHARTS -->
+  <section>
+    <div class="section-header">
+      <span class="section-title">Metric Comparisons</span>
+      <div class="section-line"></div>
+      <span class="section-badge" id="chartCount">64 experiments</span>
+    </div>
+    <div class="charts-row">
+      <div class="chart-card">
+        <div class="chart-label">Accuracy by Model (avg)</div>
+        <div class="bar-chart" id="chartModel"></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-label">Accuracy by Optimizer (avg)</div>
+        <div class="bar-chart" id="chartOpt"></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-label">Accuracy by Learning Rate (avg)</div>
+        <div class="bar-chart" id="chartLR"></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-label">Sensitivity vs Specificity (scatter)</div>
+        <canvas id="scatterCanvas" width="300" height="200"></canvas>
+      </div>
+    </div>
+  </section>
+
+  <!-- TABLE -->
+  <section>
+    <div class="section-header">
+      <span class="section-title">All Experiments</span>
+      <div class="section-line"></div>
+      <span class="section-badge" id="tableCountBadge">64 rows</span>
+    </div>
+    <div class="table-wrapper">
+      <div class="table-toolbar">
+        <input class="search-box" type="text" id="searchBox" placeholder="Search experiment ID…" oninput="onSearch()"/>
+        <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap">
+          <select class="sort-select" id="sortMetric" onchange="applyFilters()">
+            <option value="Accuracy">Sort: Accuracy</option>
+            <option value="F1">Sort: F1</option>
+            <option value="Precision">Sort: Precision</option>
+            <option value="Recall">Sort: Recall</option>
+            <option value="TPR">Sort: TPR</option>
+            <option value="TNR">Sort: TNR</option>
+            <option value="FPR">Sort: FPR ↑ worst</option>
+            <option value="FNR">Sort: FNR ↑ worst</option>
+          </select>
+          <select class="sort-select" id="sortDir" onchange="applyFilters()">
+            <option value="desc">↓ High → Low</option>
+            <option value="asc">↑ Low → High</option>
+          </select>
+          <select class="sort-select" id="pageSize" onchange="changePage(1)">
+            <option value="10">10 / page</option>
+            <option value="20" selected>20 / page</option>
+            <option value="50">50 / page</option>
+            <option value="9999">Show all</option>
+          </select>
+        </div>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr id="tableHead"></tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+      <div class="pagination" id="pagination"></div>
+    </div>
+  </section>
+
+</main>
+
+<!-- DETAIL OVERLAY -->
+<div class="detail-overlay" id="detailOverlay" onclick="closeDetail(event)">
+  <div class="detail-panel" id="detailPanel">
+    <button class="detail-close" onclick="closeDetailBtn()">×</button>
+    <div class="detail-title" id="detailTitle"></div>
+    <div class="detail-id" id="detailId"></div>
+    <div class="detail-metrics" id="detailMetrics"></div>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════════════════════
+// DATA
+// ════════════════════════════════════════════════════════
+const RAW_DATA = [{"exp_id":"CNN_AUG__Adam__lr0p001__bs16","Model":"CNN_AUG","Optimizer":"Adam","LR":0.001,"BatchSize":16,"Frozen":null,"Accuracy":0.1528,"Precision":0.1991,"Recall":0.1528,"F1":0.0898,"TPR":0.1528,"FPR":0.1059,"TNR":0.8941,"FNR":0.8472,"Sensitivity":0.1528,"Specificity":0.8941},{"exp_id":"CNN_AUG__Adam__lr0p001__bs32","Model":"CNN_AUG","Optimizer":"Adam","LR":0.001,"BatchSize":32,"Frozen":null,"Accuracy":0.1389,"Precision":0.1844,"Recall":0.1389,"F1":0.1013,"TPR":0.1389,"FPR":0.1076,"TNR":0.8924,"FNR":0.8611,"Sensitivity":0.1389,"Specificity":0.8924},{"exp_id":"CNN_AUG__Adam__lr0p01__bs16","Model":"CNN_AUG","Optimizer":"Adam","LR":0.01,"BatchSize":16,"Frozen":null,"Accuracy":0.1528,"Precision":0.069,"Recall":0.1528,"F1":0.0716,"TPR":0.1528,"FPR":0.1059,"TNR":0.8941,"FNR":0.8472,"Sensitivity":0.1528,"Specificity":0.8941},{"exp_id":"CNN_AUG__Adam__lr0p01__bs32","Model":"CNN_AUG","Optimizer":"Adam","LR":0.01,"BatchSize":32,"Frozen":null,"Accuracy":0.1111,"Precision":0.0123,"Recall":0.1111,"F1":0.0222,"TPR":0.1111,"FPR":0.1111,"TNR":0.8889,"FNR":0.8889,"Sensitivity":0.1111,"Specificity":0.8889},{"exp_id":"CNN_AUG__Adam__lr0p1__bs16","Model":"CNN_AUG","Optimizer":"Adam","LR":0.1,"BatchSize":16,"Frozen":null,"Accuracy":0.1111,"Precision":0.0127,"Recall":0.1111,"F1":0.0228,"TPR":0.1111,"FPR":0.1111,"TNR":0.8889,"FNR":0.8889,"Sensitivity":0.1111,"Specificity":0.8889},{"exp_id":"CNN_AUG__Adam__lr0p1__bs32","Model":"CNN_AUG","Optimizer":"Adam","LR":0.1,"BatchSize":32,"Frozen":null,"Accuracy":0.1667,"Precision":0.05,"Recall":0.1667,"F1":0.0727,"TPR":0.1667,"FPR":0.1042,"TNR":0.8958,"FNR":0.8333,"Sensitivity":0.1667,"Specificity":0.8958},{"exp_id":"CNN_AUG__RMSprop__lr0p001__bs16","Model":"CNN_AUG","Optimizer":"RMSprop","LR":0.001,"BatchSize":16,"Frozen":null,"Accuracy":0.1806,"Precision":0.0663,"Recall":0.1806,"F1":0.0874,"TPR":0.1806,"FPR":0.1024,"TNR":0.8976,"FNR":0.8194,"Sensitivity":0.1806,"Specificity":0.8976},{"exp_id":"CNN_AUG__RMSprop__lr0p001__bs32","Model":"CNN_AUG","Optimizer":"RMSprop","LR":0.001,"BatchSize":32,"Frozen":null,"Accuracy":0.2083,"Precision":0.0745,"Recall":0.2083,"F1":0.1074,"TPR":0.2083,"FPR":0.099,"TNR":0.901,"FNR":0.7917,"Sensitivity":0.2083,"Specificity":0.901},{"exp_id":"CNN_AUG__RMSprop__lr0p01__bs16","Model":"CNN_AUG","Optimizer":"RMSprop","LR":0.01,"BatchSize":16,"Frozen":null,"Accuracy":0.0972,"Precision":0.075,"Recall":0.0972,"F1":0.0516,"TPR":0.0972,"FPR":0.1128,"TNR":0.8872,"FNR":0.9028,"Sensitivity":0.0972,"Specificity":0.8872},{"exp_id":"CNN_AUG__RMSprop__lr0p01__bs32","Model":"CNN_AUG","Optimizer":"RMSprop","LR":0.01,"BatchSize":32,"Frozen":null,"Accuracy":0.1111,"Precision":0.0125,"Recall":0.1111,"F1":0.0225,"TPR":0.1111,"FPR":0.1111,"TNR":0.8889,"FNR":0.8889,"Sensitivity":0.1111,"Specificity":0.8889},{"exp_id":"CNN_AUG__RMSprop__lr0p1__bs16","Model":"CNN_AUG","Optimizer":"RMSprop","LR":0.1,"BatchSize":16,"Frozen":null,"Accuracy":0.1111,"Precision":0.0123,"Recall":0.1111,"F1":0.0222,"TPR":0.1111,"FPR":0.1111,"TNR":0.8889,"FNR":0.8889,"Sensitivity":0.1111,"Specificity":0.8889},{"exp_id":"CNN_AUG__RMSprop__lr0p1__bs32","Model":"CNN_AUG","Optimizer":"RMSprop","LR":0.1,"BatchSize":32,"Frozen":null,"Accuracy":0.1111,"Precision":0.0125,"Recall":0.1111,"F1":0.0225,"TPR":0.1111,"FPR":0.1111,"TNR":0.8889,"FNR":0.8889,"Sensitivity":0.1111,"Specificity":0.8889},{"exp_id":"CNN_AUG__SGD__lr0p001__bs16","Model":"CNN_AUG","Optimizer":"SGD","LR":0.001,"BatchSize":16,"Frozen":null,"Accuracy":0.1111,"Precision":0.053,"Recall":0.1111,"F1":0.0583,"TPR":0.1111,"FPR":0.1111,"TNR":0.8889,"FNR":0.8889,"Sensitivity":0.1111,"Specificity":0.8889},{"exp_id":"CNN_AUG__SGD__lr0p001__bs32","Model":"CNN_AUG","Optimizer":"SGD","LR":0.001,"BatchSize":32,"Frozen":null,"Accuracy":0.0972,"Precision":0.0282,"Recall":0.0972,"F1":0.0412,"TPR":0.0972,"FPR":0.1128,"TNR":0.8872,"FNR":0.9028,"Sensitivity":0.0972,"Specificity":0.8872},{"exp_id":"CNN_AUG__SGD__lr0p01__bs16","Model":"CNN_AUG","Optimizer":"SGD","LR":0.01,"BatchSize":16,"Frozen":null,"Accuracy":0.1111,"Precision":0.0123,"Recall":0.1111,"F1":0.0222,"TPR":0.1111,"FPR":0.1111,"TNR":0.8889,"FNR":0.8889,"Sensitivity":0.1111,"Specificity":0.8889},{"exp_id":"CNN_AUG__SGD__lr0p01__bs32","Model":"CNN_AUG","Optimizer":"SGD","LR":0.01,"BatchSize":32,"Frozen":null,"Accuracy":0.1111,"Precision":0.0285,"Recall":0.1111,"F1":0.0444,"TPR":0.1111,"FPR":0.1111,"TNR":0.8889,"FNR":0.8889,"Sensitivity":0.1111,"Specificity":0.8889},{"exp_id":"CNN_AUG__SGD__lr0p1__bs16","Model":"CNN_AUG","Optimizer":"SGD","LR":0.1,"BatchSize":16,"Frozen":null,"Accuracy":0.1806,"Precision":0.114,"Recall":0.1806,"F1":0.13,"TPR":0.1806,"FPR":0.1024,"TNR":0.8976,"FNR":0.8194,"Sensitivity":0.1806,"Specificity":0.8976},{"exp_id":"CNN_AUG__SGD__lr0p1__bs32","Model":"CNN_AUG","Optimizer":"SGD","LR":0.1,"BatchSize":32,"Frozen":null,"Accuracy":0.1389,"Precision":0.0449,"Recall":0.1389,"F1":0.0655,"TPR":0.1389,"FPR":0.1076,"TNR":0.8924,"FNR":0.8611,"Sensitivity":0.1389,"Specificity":0.8924},{"exp_id":"CNN__Adam__lr0p001__bs16","Model":"CNN","Optimizer":"Adam","LR":0.001,"BatchSize":16,"Frozen":null,"Accuracy":0.125,"Precision":0.1398,"Recall":0.125,"F1":0.07,"TPR":0.125,"FPR":0.1094,"TNR":0.8906,"FNR":0.875,"Sensitivity":0.125,"Specificity":0.8906},{"exp_id":"CNN__Adam__lr0p001__bs32","Model":"CNN","Optimizer":"Adam","LR":0.001,"BatchSize":32,"Frozen":null,"Accuracy":0.1806,"Precision":0.1752,"Recall":0.1806,"F1":0.1118,"TPR":0.1806,"FPR":0.1024,"TNR":0.8976,"FNR":0.8194,"Sensitivity":0.1806,"Specificity":0.8976},{"exp_id":"CNN__Adam__lr0p01__bs16","Model":"CNN","Optimizer":"Adam","LR":0.01,"BatchSize":16,"Frozen":null,"Accuracy":0.1111,"Precision":0.0123,"Recall":0.1111,"F1":0.0222,"TPR":0.1111,"FPR":0.1111,"TNR":0.8889,"FNR":0.8889,"Sensitivity":0.1111,"Specificity":0.8889},{"exp_id":"CNN__Adam__lr0p01__bs32","Model":"CNN","Optimizer":"Adam","LR":0.01,"BatchSize":32,"Frozen":null,"Accuracy":0.1111,"Precision":0.0123,"Recall":0.1111,"F1":0.0222,"TPR":0.1111,"FPR":0.1111,"TNR":0.8889,"FNR":0.8889,"Sensitivity":0.1111,"Specificity":0.8889},{"exp_id":"CNN__Adam__lr0p1__bs16","Model":"CNN","Optimizer":"Adam","LR":0.1,"BatchSize":16,"Frozen":null,"Accuracy":0.1111,"Precision":0.0123,"Recall":0.1111,"F1":0.0222,"TPR":0.1111,"FPR":0.1111,"TNR":0.8889,"FNR":0.8889,"Sensitivity":0.1111,"Specificity":0.8889},{"exp_id":"CNN__Adam__lr0p1__bs32","Model":"CNN","Optimizer":"Adam","LR":0.1,"BatchSize":32,"Frozen":null,"Accuracy":0.1389,"Precision":0.0286,"Recall":0.1389,"F1":0.0473,"TPR":0.1389,"FPR":0.1076,"TNR":0.8924,"FNR":0.8611,"Sensitivity":0.1389,"Specificity":0.8924},{"exp_id":"CNN__RMSprop__lr0p001__bs16","Model":"CNN","Optimizer":"RMSprop","LR":0.001,"BatchSize":16,"Frozen":null,"Accuracy":0.1111,"Precision":0.0137,"Recall":0.1111,"F1":0.0244,"TPR":0.1111,"FPR":0.1111,"TNR":0.8889,"FNR":0.8889,"Sensitivity":0.1111,"Specificity":0.8889},{"exp_id":"CNN__RMSprop__lr0p001__bs32","Model":"CNN","Optimizer":"RMSprop","LR":0.001,"BatchSize":32,"Frozen":null,"Accuracy":0.0972,"Precision":0.0253,"Recall":0.0972,"F1":0.0393,"TPR":0.0972,"FPR":0.1128,"TNR":0.8872,"FNR":0.9028,"Sensitivity":0.0972,"Specificity":0.8872},{"exp_id":"CNN__RMSprop__lr0p01__bs16","Model":"CNN","Optimizer":"RMSprop","LR":0.01,"BatchSize":16,"Frozen":null,"Accuracy":0.1111,"Precision":0.0123,"Recall":0.1111,"F1":0.0222,"TPR":0.1111,"FPR":0.1111,"TNR":0.8889,"FNR":0.8889,"Sensitivity":0.1111,"Specificity":0.8889},{"exp_id":"CNN__RMSprop__lr0p01__bs32","Model":"CNN","Optimizer":"RMSprop","LR":0.01,"BatchSize":32,"Frozen":null,"Accuracy":0.125,"Precision":0.0296,"Recall":0.125,"F1":0.0478,"TPR":0.125,"FPR":0.1094,"TNR":0.8906,"FNR":0.875,"Sensitivity":0.125,"Specificity":0.8906},{"exp_id":"CNN__RMSprop__lr0p1__bs16","Model":"CNN","Optimizer":"RMSprop","LR":0.1,"BatchSize":16,"Frozen":null,"Accuracy":0.1111,"Precision":0.0127,"Recall":0.1111,"F1":0.0228,"TPR":0.1111,"FPR":0.1111,"TNR":0.8889,"FNR":0.8889,"Sensitivity":0.1111,"Specificity":0.8889},{"exp_id":"CNN__RMSprop__lr0p1__bs32","Model":"CNN","Optimizer":"RMSprop","LR":0.1,"BatchSize":32,"Frozen":null,"Accuracy":0.1111,"Precision":0.0123,"Recall":0.1111,"F1":0.0222,"TPR":0.1111,"FPR":0.1111,"TNR":0.8889,"FNR":0.8889,"Sensitivity":0.1111,"Specificity":0.8889},{"exp_id":"CNN__SGD__lr0p001__bs16","Model":"CNN","Optimizer":"SGD","LR":0.001,"BatchSize":16,"Frozen":null,"Accuracy":0.1111,"Precision":0.0123,"Recall":0.1111,"F1":0.0222,"TPR":0.1111,"FPR":0.1111,"TNR":0.8889,"FNR":0.8889,"Sensitivity":0.1111,"Specificity":0.8889},{"exp_id":"CNN__SGD__lr0p001__bs32","Model":"CNN","Optimizer":"SGD","LR":0.001,"BatchSize":32,"Frozen":null,"Accuracy":0.0972,"Precision":0.0519,"Recall":0.0972,"F1":0.0454,"TPR":0.0972,"FPR":0.1128,"TNR":0.8872,"FNR":0.9028,"Sensitivity":0.0972,"Specificity":0.8872},{"exp_id":"CNN__SGD__lr0p01__bs16","Model":"CNN","Optimizer":"SGD","LR":0.01,"BatchSize":16,"Frozen":null,"Accuracy":0.1111,"Precision":0.0131,"Recall":0.1111,"F1":0.0234,"TPR":0.1111,"FPR":0.1111,"TNR":0.8889,"FNR":0.8889,"Sensitivity":0.1111,"Specificity":0.8889},{"exp_id":"CNN__SGD__lr0p01__bs32","Model":"CNN","Optimizer":"SGD","LR":0.01,"BatchSize":32,"Frozen":null,"Accuracy":0.1667,"Precision":0.1582,"Recall":0.1667,"F1":0.1132,"TPR":0.1667,"FPR":0.1042,"TNR":0.8958,"FNR":0.8333,"Sensitivity":0.1667,"Specificity":0.8958},{"exp_id":"CNN__SGD__lr0p1__bs16","Model":"CNN","Optimizer":"SGD","LR":0.1,"BatchSize":16,"Frozen":null,"Accuracy":0.1667,"Precision":0.0473,"Recall":0.1667,"F1":0.0678,"TPR":0.1667,"FPR":0.1042,"TNR":0.8958,"FNR":0.8333,"Sensitivity":0.1667,"Specificity":0.8958},{"exp_id":"CNN__SGD__lr0p1__bs32","Model":"CNN","Optimizer":"SGD","LR":0.1,"BatchSize":32,"Frozen":null,"Accuracy":0.1528,"Precision":0.0449,"Recall":0.1528,"F1":0.0609,"TPR":0.1528,"FPR":0.1059,"TNR":0.8941,"FNR":0.8472,"Sensitivity":0.1528,"Specificity":0.8941},{"exp_id":"DNN__Adam__lr0p001__bs16","Model":"DNN","Optimizer":"Adam","LR":0.001,"BatchSize":16,"Frozen":null,"Accuracy":0.1667,"Precision":0.0588,"Recall":0.1667,"F1":0.083,"TPR":0.1667,"FPR":0.1042,"TNR":0.8958,"FNR":0.8333,"Sensitivity":0.1667,"Specificity":0.8958},{"exp_id":"DNN__Adam__lr0p001__bs32","Model":"DNN","Optimizer":"Adam","LR":0.001,"BatchSize":32,"Frozen":null,"Accuracy":0.125,"Precision":0.0399,"Recall":0.125,"F1":0.0494,"TPR":0.125,"FPR":0.1094,"TNR":0.8906,"FNR":0.875,"Sensitivity":0.125,"Specificity":0.8906},{"exp_id":"DNN__Adam__lr0p01__bs16","Model":"DNN","Optimizer":"Adam","LR":0.01,"BatchSize":16,"Frozen":null,"Accuracy":0.1111,"Precision":0.0129,"Recall":0.1111,"F1":0.0231,"TPR":0.1111,"FPR":0.1111,"TNR":0.8889,"FNR":0.8889,"Sensitivity":0.1111,"Specificity":0.8889},{"exp_id":"DNN__Adam__lr0p01__bs32","Model":"DNN","Optimizer":"Adam","LR":0.01,"BatchSize":32,"Frozen":null,"Accuracy":0.1111,"Precision":0.0123,"Recall":0.1111,"F1":0.0222,"TPR":0.1111,"FPR":0.1111,"TNR":0.8889,"FNR":0.8889,"Sensitivity":0.1111,"Specificity":0.8889},{"exp_id":"DNN__Adam__lr0p1__bs16","Model":"DNN","Optimizer":"Adam","LR":0.1,"BatchSize":16,"Frozen":null,"Accuracy":0.1111,"Precision":0.0123,"Recall":0.1111,"F1":0.0222,"TPR":0.1111,"FPR":0.1111,"TNR":0.8889,"FNR":0.8889,"Sensitivity":0.1111,"Specificity":0.8889},{"exp_id":"DNN__Adam__lr0p1__bs32","Model":"DNN","Optimizer":"Adam","LR":0.1,"BatchSize":32,"Frozen":null,"Accuracy":0.1111,"Precision":0.0125,"Recall":0.1111,"F1":0.0225,"TPR":0.1111,"FPR":0.1111,"TNR":0.8889,"FNR":0.8889,"Sensitivity":0.1111,"Specificity":0.8889},{"exp_id":"DNN__RMSprop__lr0p001__bs16","Model":"DNN","Optimizer":"RMSprop","LR":0.001,"BatchSize":16,"Frozen":null,"Accuracy":0.1389,"Precision":0.0671,"Recall":0.1389,"F1":0.0779,"TPR":0.1389,"FPR":0.1076,"TNR":0.8924,"FNR":0.8611,"Sensitivity":0.1389,"Specificity":0.8924},{"exp_id":"DNN__RMSprop__lr0p001__bs32","Model":"DNN","Optimizer":"RMSprop","LR":0.001,"BatchSize":32,"Frozen":null,"Accuracy":0.1111,"Precision":0.0125,"Recall":0.1111,"F1":0.0225,"TPR":0.1111,"FPR":0.1111,"TNR":0.8889,"FNR":0.8889,"Sensitivity":0.1111,"Specificity":0.8889},{"exp_id":"DNN__RMSprop__lr0p01__bs16","Model":"DNN","Optimizer":"RMSprop","LR":0.01,"BatchSize":16,"Frozen":null,"Accuracy":0.1111,"Precision":0.0123,"Recall":0.1111,"F1":0.0222,"TPR":0.1111,"FPR":0.1111,"TNR":0.8889,"FNR":0.8889,"Sensitivity":0.1111,"Specificity":0.8889},{"exp_id":"DNN__RMSprop__lr0p01__bs32","Model":"DNN","Optimizer":"RMSprop","LR":0.01,"BatchSize":32,"Frozen":null,"Accuracy":0.1111,"Precision":0.0123,"Recall":0.1111,"F1":0.0222,"TPR":0.1111,"FPR":0.1111,"TNR":0.8889,"FNR":0.8889,"Sensitivity":0.1111,"Specificity":0.8889},{"exp_id":"DNN__RMSprop__lr0p1__bs16","Model":"DNN","Optimizer":"RMSprop","LR":0.1,"BatchSize":16,"Frozen":null,"Accuracy":0.1111,"Precision":0.0123,"Recall":0.1111,"F1":0.0222,"TPR":0.1111,"FPR":0.1111,"TNR":0.8889,"FNR":0.8889,"Sensitivity":0.1111,"Specificity":0.8889},{"exp_id":"DNN__RMSprop__lr0p1__bs32","Model":"DNN","Optimizer":"RMSprop","LR":0.1,"BatchSize":32,"Frozen":null,"Accuracy":0.1111,"Precision":0.0278,"Recall":0.1111,"F1":0.0361,"TPR":0.1111,"FPR":0.1111,"TNR":0.8889,"FNR":0.8889,"Sensitivity":0.1111,"Specificity":0.8889},{"exp_id":"DNN__SGD__lr0p001__bs16","Model":"DNN","Optimizer":"SGD","LR":0.001,"BatchSize":16,"Frozen":null,"Accuracy":0.125,"Precision":0.1558,"Recall":0.125,"F1":0.088,"TPR":0.125,"FPR":0.1094,"TNR":0.8906,"FNR":0.875,"Sensitivity":0.125,"Specificity":0.8906},{"exp_id":"DNN__SGD__lr0p001__bs32","Model":"DNN","Optimizer":"SGD","LR":0.001,"BatchSize":32,"Frozen":null,"Accuracy":0.1111,"Precision":0.045,"Recall":0.1111,"F1":0.0572,"TPR":0.1111,"FPR":0.1111,"TNR":0.8889,"FNR":0.8889,"Sensitivity":0.1111,"Specificity":0.8889},{"exp_id":"DNN__SGD__lr0p01__bs16","Model":"DNN","Optimizer":"SGD","LR":0.01,"BatchSize":16,"Frozen":null,"Accuracy":0.125,"Precision":0.0829,"Recall":0.125,"F1":0.0612,"TPR":0.125,"FPR":0.1094,"TNR":0.8906,"FNR":0.875,"Sensitivity":0.125,"Specificity":0.8906},{"exp_id":"DNN__SGD__lr0p01__bs32","Model":"DNN","Optimizer":"SGD","LR":0.01,"BatchSize":32,"Frozen":null,"Accuracy":0.2083,"Precision":0.2873,"Recall":0.2083,"F1":0.1524,"TPR":0.2083,"FPR":0.099,"TNR":0.901,"FNR":0.7917,"Sensitivity":0.2083,"Specificity":0.901},{"exp_id":"DNN__SGD__lr0p1__bs16","Model":"DNN","Optimizer":"SGD","LR":0.1,"BatchSize":16,"Frozen":null,"Accuracy":0.1111,"Precision":0.0123,"Recall":0.1111,"F1":0.0222,"TPR":0.1111,"FPR":0.1111,"TNR":0.8889,"FNR":0.8889,"Sensitivity":0.1111,"Specificity":0.8889},{"exp_id":"DNN__SGD__lr0p1__bs32","Model":"DNN","Optimizer":"SGD","LR":0.1,"BatchSize":32,"Frozen":null,"Accuracy":0.1528,"Precision":0.0972,"Recall":0.1528,"F1":0.0802,"TPR":0.1528,"FPR":0.1059,"TNR":0.8941,"FNR":0.8472,"Sensitivity":0.1528,"Specificity":0.8941},{"exp_id":"DenseNet121__Adam__lr0p001__bs16__frozen","Model":"DenseNet121","Optimizer":"Adam","LR":0.001,"BatchSize":16,"Frozen":true,"Accuracy":0.7639,"Precision":0.7882,"Recall":0.7639,"F1":0.754,"TPR":0.7639,"FPR":0.0295,"TNR":0.9705,"FNR":0.2361,"Sensitivity":0.7639,"Specificity":0.9705},{"exp_id":"DenseNet121__Adam__lr0p001__bs16__unfrozen","Model":"DenseNet121","Optimizer":"Adam","LR":0.001,"BatchSize":16,"Frozen":false,"Accuracy":0.1528,"Precision":0.0796,"Recall":0.1528,"F1":0.0979,"TPR":0.1528,"FPR":0.1059,"TNR":0.8941,"FNR":0.8472,"Sensitivity":0.1528,"Specificity":0.8941},{"exp_id":"InceptionV3__Adam__lr0p001__bs16__frozen","Model":"InceptionV3","Optimizer":"Adam","LR":0.001,"BatchSize":16,"Frozen":true,"Accuracy":0.6944,"Precision":0.7776,"Recall":0.6944,"F1":0.6625,"TPR":0.6944,"FPR":0.0382,"TNR":0.9618,"FNR":0.3056,"Sensitivity":0.6944,"Specificity":0.9618},{"exp_id":"InceptionV3__Adam__lr0p001__bs16__unfrozen","Model":"InceptionV3","Optimizer":"Adam","LR":0.001,"BatchSize":16,"Frozen":false,"Accuracy":0.125,"Precision":0.1236,"Recall":0.125,"F1":0.0472,"TPR":0.125,"FPR":0.1094,"TNR":0.8906,"FNR":0.875,"Sensitivity":0.125,"Specificity":0.8906},{"exp_id":"MobileNetV2__Adam__lr0p001__bs16__frozen","Model":"MobileNetV2","Optimizer":"Adam","LR":0.001,"BatchSize":16,"Frozen":true,"Accuracy":0.8611,"Precision":0.8728,"Recall":0.8611,"F1":0.8598,"TPR":0.8611,"FPR":0.0174,"TNR":0.9826,"FNR":0.1389,"Sensitivity":0.8611,"Specificity":0.9826},{"exp_id":"MobileNetV2__Adam__lr0p001__bs16__unfrozen","Model":"MobileNetV2","Optimizer":"Adam","LR":0.001,"BatchSize":16,"Frozen":false,"Accuracy":0.4028,"Precision":0.6021,"Recall":0.4028,"F1":0.3567,"TPR":0.4028,"FPR":0.0747,"TNR":0.9253,"FNR":0.5972,"Sensitivity":0.4028,"Specificity":0.9253},{"exp_id":"ResNet50__Adam__lr0p001__bs16__frozen","Model":"ResNet50","Optimizer":"Adam","LR":0.001,"BatchSize":16,"Frozen":true,"Accuracy":0.1111,"Precision":0.0123,"Recall":0.1111,"F1":0.0222,"TPR":0.1111,"FPR":0.1111,"TNR":0.8889,"FNR":0.8889,"Sensitivity":0.1111,"Specificity":0.8889},{"exp_id":"ResNet50__Adam__lr0p001__bs16__unfrozen","Model":"ResNet50","Optimizer":"Adam","LR":0.001,"BatchSize":16,"Frozen":false,"Accuracy":0.1111,"Precision":0.0123,"Recall":0.1111,"F1":0.0222,"TPR":0.1111,"FPR":0.1111,"TNR":0.8889,"FNR":0.8889,"Sensitivity":0.1111,"Specificity":0.8889},{"exp_id":"VGG16__Adam__lr0p001__bs16__frozen","Model":"VGG16","Optimizer":"Adam","LR":0.001,"BatchSize":16,"Frozen":true,"Accuracy":0.1111,"Precision":0.0123,"Recall":0.1111,"F1":0.0222,"TPR":0.1111,"FPR":0.1111,"TNR":0.8889,"FNR":0.8889,"Sensitivity":0.1111,"Specificity":0.8889},{"exp_id":"VGG16__Adam__lr0p001__bs16__unfrozen","Model":"VGG16","Optimizer":"Adam","LR":0.001,"BatchSize":16,"Frozen":false,"Accuracy":0.1111,"Precision":0.0123,"Recall":0.1111,"F1":0.0222,"TPR":0.1111,"FPR":0.1111,"TNR":0.8889,"FNR":0.8889,"Sensitivity":0.1111,"Specificity":0.8889}];
+
+// ════════════════════════════════════════════════════════
+// STATE
+// ════════════════════════════════════════════════════════
+const TL_MODELS = ['ResNet50','MobileNetV2','VGG16','InceptionV3','DenseNet121'];
+const CAT_COLOR = { DNN:'#7c3aed', CNN:'#0ea5e9', CNN_AUG:'#10b981', TL:'#f59e0b' };
+const MODEL_COLORS = {
+  DNN:'#a78bfa', CNN:'#38bdf8', CNN_AUG:'#34d399',
+  DenseNet121:'#fbbf24', InceptionV3:'#fb923c', MobileNetV2:'#f472b6',
+  ResNet50:'#f87171', VGG16:'#a3e635'
+};
+
+function getCategory(m) {
+  if (m==='DNN') return 'DNN';
+  if (m==='CNN') return 'CNN';
+  if (m==='CNN_AUG') return 'CNN_AUG';
+  return 'TL';
+}
+
+const state = {
+  filters: { model: new Set(), optimizer: new Set(), lr: new Set(), bs: new Set(), frozen: new Set() },
+  search: '',
+  sortMetric: 'Accuracy',
+  sortDir: 'desc',
+  page: 1,
+  pageSize: 20,
+};
+
+let filteredData = [...RAW_DATA];
+
+// ════════════════════════════════════════════════════════
+// FILTER CHIPS INIT
+// ════════════════════════════════════════════════════════
+function initChips() {
+  const models = [...new Set(RAW_DATA.map(d=>d.Model))].sort();
+  const optimizers = [...new Set(RAW_DATA.map(d=>d.Optimizer))].sort();
+  const lrs = [...new Set(RAW_DATA.map(d=>d.LR))].sort((a,b)=>a-b);
+  const bsizes = [...new Set(RAW_DATA.map(d=>d.BatchSize))].sort((a,b)=>a-b);
+
+  buildChips('filterModel', 'model', models);
+  buildChips('filterOptimizer', 'optimizer', optimizers);
+  buildChips('filterLR', 'lr', lrs.map(String));
+  buildChips('filterBS', 'bs', bsizes.map(String));
+  buildChips('filterFrozen', 'frozen', ['Frozen','Unfrozen','N/A']);
+}
+
+function buildChips(containerId, group, values) {
+  const c = document.getElementById(containerId);
+  values.forEach(v => {
+    const el = document.createElement('button');
+    el.className = 'chip';
+    el.dataset.group = group;
+    el.dataset.value = v;
+    el.textContent = v;
+    el.onclick = () => toggleChip(el, group, v);
+    c.appendChild(el);
+  });
+}
+
+function toggleChip(el, group, value) {
+  const s = state.filters[group];
+  if (s.has(value)) { s.delete(value); el.classList.remove('active'); }
+  else { s.add(value); el.classList.add('active'); }
+  applyFilters();
+}
+
+function resetFilters() {
+  Object.values(state.filters).forEach(s=>s.clear());
+  document.querySelectorAll('.chip').forEach(c=>c.classList.remove('active'));
+  document.getElementById('searchBox').value = '';
+  state.search = '';
+  applyFilters();
+}
+
+// ════════════════════════════════════════════════════════
+// FILTER LOGIC
+// ════════════════════════════════════════════════════════
+function applyFilters() {
+  state.sortMetric = document.getElementById('sortMetric').value;
+  state.sortDir    = document.getElementById('sortDir').value;
+  state.pageSize   = parseInt(document.getElementById('pageSize').value);
+
+  const f = state.filters;
+  filteredData = RAW_DATA.filter(d => {
+    if (f.model.size && !f.model.has(d.Model)) return false;
+    if (f.optimizer.size && !f.optimizer.has(d.Optimizer)) return false;
+    if (f.lr.size && !f.lr.has(String(d.LR))) return false;
+    if (f.bs.size && !f.bs.has(String(d.BatchSize))) return false;
+    if (f.frozen.size) {
+      const fv = d.Frozen===true?'Frozen': d.Frozen===false?'Unfrozen':'N/A';
+      if (!f.frozen.has(fv)) return false;
+    }
+    if (state.search && !d.exp_id.toLowerCase().includes(state.search.toLowerCase())) return false;
+    return true;
+  });
+
+  filteredData.sort((a,b) => {
+    const av = a[state.sortMetric] ?? 0;
+    const bv = b[state.sortMetric] ?? 0;
+    return state.sortDir==='desc' ? bv-av : av-bv;
+  });
+
+  document.getElementById('resultsCount').textContent =
+    `Showing ${filteredData.length} of ${RAW_DATA.length} experiments`;
+  document.getElementById('totalBadge').textContent =
+    `${filteredData.length} / ${RAW_DATA.length} experiments`;
+  document.getElementById('tableCountBadge').textContent = `${filteredData.length} rows`;
+  document.getElementById('chartCount').textContent = `${filteredData.length} experiments`;
+
+  state.page = 1;
+  updateKPIs();
+  renderCharts();
+  renderTable();
+  drawScatter();
+}
+
+function onSearch() {
+  state.search = document.getElementById('searchBox').value;
+  applyFilters();
+}
+
+// ════════════════════════════════════════════════════════
+// KPIs
+// ════════════════════════════════════════════════════════
+function updateKPIs() {
+  if (!filteredData.length) return;
+  const byAcc = [...filteredData].sort((a,b)=>b.Accuracy-a.Accuracy);
+  const byF1  = [...filteredData].sort((a,b)=>b.F1-a.F1);
+  const bySpec= [...filteredData].sort((a,b)=>b.Specificity-a.Specificity);
+  const avgAcc = filteredData.reduce((s,d)=>s+d.Accuracy,0)/filteredData.length;
+
+  document.getElementById('kpiBestAcc').textContent = (byAcc[0].Accuracy*100).toFixed(1)+'%';
+  document.getElementById('kpiBestModel').textContent = byAcc[0].Model;
+  document.getElementById('kpiBarAcc').style.width = (byAcc[0].Accuracy*100)+'%';
+
+  document.getElementById('kpiBestF1').textContent = (byF1[0].F1*100).toFixed(1)+'%';
+  document.getElementById('kpiBestF1Model').textContent = byF1[0].Model;
+
+  document.getElementById('kpiAvgAcc').textContent = (avgAcc*100).toFixed(1)+'%';
+  document.getElementById('kpiVisibleCount').textContent = `across ${filteredData.length} experiments`;
+  document.getElementById('kpiBarAvg').style.width = (avgAcc*100)+'%';
+
+  document.getElementById('kpiBestSpec').textContent = (bySpec[0].Specificity*100).toFixed(1)+'%';
+  document.getElementById('kpiBestSpecModel').textContent = bySpec[0].Model;
+  document.getElementById('kpiBarSpec').style.width = (bySpec[0].Specificity*100)+'%';
+
+  // top optimizer
+  const optGroups = {};
+  filteredData.forEach(d => {
+    if (!optGroups[d.Optimizer]) optGroups[d.Optimizer] = [];
+    optGroups[d.Optimizer].push(d.Accuracy);
+  });
+  let topOpt='', topAcc=0;
+  Object.entries(optGroups).forEach(([o,accs])=>{
+    const avg = accs.reduce((s,v)=>s+v,0)/accs.length;
+    if (avg>topAcc) { topAcc=avg; topOpt=o; }
+  });
+  document.getElementById('kpiTopOpt').textContent = topOpt;
+  document.getElementById('kpiTopOptAcc').textContent = (topAcc*100).toFixed(1)+'% avg';
+}
+
+// ════════════════════════════════════════════════════════
+// CATEGORY COMPARE CARDS
+// ════════════════════════════════════════════════════════
+function renderCompare() {
+  const cats = [
+    { key:'DNN', label:'DNN', cls:'cat-DNN' },
+    { key:'CNN', label:'CNN', cls:'cat-CNN' },
+    { key:'CNN_AUG', label:'CNN + Augmentation', cls:'cat-CNN_AUG' },
+    { key:'TL', label:'Transfer Learning', cls:'cat-TL' },
+  ];
+  const grid = document.getElementById('compareGrid');
+  grid.innerHTML = '';
+  cats.forEach(cat => {
+    const rows = RAW_DATA.filter(d=>getCategory(d.Model)===cat.key);
+    if (!rows.length) return;
+    const accs = rows.map(d=>d.Accuracy).sort((a,b)=>a-b);
+    const avg  = accs.reduce((s,v)=>s+v,0)/accs.length;
+    const best = Math.max(...accs);
+    const color = CAT_COLOR[cat.key];
+
+    const card = document.createElement('div');
+    card.className = `compare-card ${cat.cls}`;
+    card.onclick = () => filterByCategory(cat.key);
+    card.innerHTML = `
+      <div class="cat-label" style="color:${color}">${cat.label}</div>
+      <div class="cat-acc" style="color:${color}">${(best*100).toFixed(1)}%</div>
+      <div class="cat-sub">best · avg ${(avg*100).toFixed(1)}% · ${rows.length} experiments</div>
+      <div class="cat-sparkline" id="spark_${cat.key}"></div>`;
+    grid.appendChild(card);
+
+    // sparkline
+    setTimeout(()=>{
+      const sl = document.getElementById(`spark_${cat.key}`);
+      if (!sl) return;
+      accs.forEach(v=>{
+        const b = document.createElement('div');
+        b.className = 'spark-bar';
+        b.style.background = color;
+        b.style.height = (v*100)+'%';
+        b.style.opacity = '0.6';
+        b.title = (v*100).toFixed(1)+'%';
+        sl.appendChild(b);
+      });
+    }, 0);
+  });
+}
+
+function filterByCategory(cat) {
+  // select all models in that category
+  document.querySelectorAll('.chip[data-group="model"]').forEach(c=>c.classList.remove('active'));
+  state.filters.model.clear();
+  const models = cat==='TL' ? TL_MODELS :
+                 cat==='CNN_AUG' ? ['CNN_AUG'] :
+                 cat==='CNN' ? ['CNN'] : ['DNN'];
+  models.forEach(m => {
+    state.filters.model.add(m);
+    document.querySelectorAll(`.chip[data-group="model"][data-value="${m}"]`)
+      .forEach(c=>c.classList.add('active'));
+  });
+  applyFilters();
+  document.querySelector('.filters-panel').scrollIntoView({behavior:'smooth', block:'center'});
+}
+
+// ════════════════════════════════════════════════════════
+// BAR CHARTS
+// ════════════════════════════════════════════════════════
+function renderCharts() {
+  // by model
+  const modelGroups = {};
+  filteredData.forEach(d=>{
+    if(!modelGroups[d.Model]) modelGroups[d.Model]=[];
+    modelGroups[d.Model].push(d.Accuracy);
+  });
+  const modelData = Object.entries(modelGroups)
+    .map(([m,accs])=>({ name:m, val: accs.reduce((s,v)=>s+v,0)/accs.length }))
+    .sort((a,b)=>b.val-a.val);
+  renderBarChart('chartModel', modelData, m=>MODEL_COLORS[m]||'#7c3aed');
+
+  // by optimizer
+  const optGroups = {};
+  filteredData.forEach(d=>{
+    if(!optGroups[d.Optimizer]) optGroups[d.Optimizer]=[];
+    optGroups[d.Optimizer].push(d.Accuracy);
+  });
+  const optData = Object.entries(optGroups)
+    .map(([o,accs])=>({ name:o, val: accs.reduce((s,v)=>s+v,0)/accs.length }))
+    .sort((a,b)=>b.val-a.val);
+  const optColors = { Adam:'#38bdf8', RMSprop:'#34d399', SGD:'#f87171' };
+  renderBarChart('chartOpt', optData, o=>optColors[o]||'#a78bfa');
+
+  // by LR
+  const lrGroups = {};
+  filteredData.forEach(d=>{
+    if(!lrGroups[d.LR]) lrGroups[d.LR]=[];
+    lrGroups[d.LR].push(d.Accuracy);
+  });
+  const lrColors = { '0.001':'#34d399', '0.01':'#fbbf24', '0.1':'#f87171' };
+  const lrData = Object.entries(lrGroups)
+    .map(([lr,accs])=>({ name:lr, val: accs.reduce((s,v)=>s+v,0)/accs.length }))
+    .sort((a,b)=>parseFloat(a.name)-parseFloat(b.name));
+  renderBarChart('chartLR', lrData, lr=>lrColors[lr]||'#a78bfa');
+}
+
+function renderBarChart(containerId, data, colorFn) {
+  const c = document.getElementById(containerId);
+  c.innerHTML = '';
+  if (!data.length) { c.innerHTML='<div style="color:var(--muted);font-size:0.7rem;padding:0.5rem">No data</div>'; return; }
+  const max = Math.max(...data.map(d=>d.val));
+  data.forEach(d => {
+    const pct = max>0 ? (d.val/max*100) : 0;
+    const color = colorFn(d.name);
+    const row = document.createElement('div');
+    row.className = 'bar-row';
+    row.innerHTML = `
+      <div class="bar-name" title="${d.name}">${d.name}</div>
+      <div class="bar-track">
+        <div class="bar-fill" style="width:${pct}%;background:${color}">${(d.val*100).toFixed(1)}%</div>
+      </div>
+      <div class="bar-val">${(d.val*100).toFixed(1)}%</div>`;
+    c.appendChild(row);
+  });
+}
+
+// ════════════════════════════════════════════════════════
+// SCATTER CANVAS
+// ════════════════════════════════════════════════════════
+function drawScatter() {
+  const canvas = document.getElementById('scatterCanvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const PAD = 30;
+
+  ctx.clearRect(0, 0, W, H);
+
+  // grid
+  ctx.strokeStyle = 'rgba(42,42,62,0.8)';
+  ctx.lineWidth = 1;
+  [0,0.25,0.5,0.75,1].forEach(v=>{
+    const x = PAD + v*(W-PAD*2);
+    const y = PAD + (1-v)*(H-PAD*2);
+    ctx.beginPath(); ctx.moveTo(x,PAD); ctx.lineTo(x,H-PAD); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(PAD,y); ctx.lineTo(W-PAD,y); ctx.stroke();
+  });
+
+  // diagonal
+  ctx.strokeStyle = 'rgba(124,58,237,0.2)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4,4]);
+  ctx.beginPath(); ctx.moveTo(PAD,H-PAD); ctx.lineTo(W-PAD,PAD); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // points
+  filteredData.forEach(d => {
+    const x = PAD + d.Sensitivity * (W-PAD*2);
+    const y = PAD + (1-d.Specificity) * (H-PAD*2);
+    const cat = getCategory(d.Model);
+    const color = CAT_COLOR[cat];
+
+    ctx.beginPath();
+    ctx.arc(x, y, 4, 0, Math.PI*2);
+    ctx.fillStyle = color+'aa';
+    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+  });
+
+  // axis labels
+  ctx.fillStyle = '#6b6b88';
+  ctx.font = '9px Space Mono, monospace';
+  ctx.fillText('Sensitivity (TPR)', W/2-30, H-4);
+  ctx.save(); ctx.translate(10, H/2); ctx.rotate(-Math.PI/2);
+  ctx.fillText('Specificity (TNR)', -30, 0); ctx.restore();
+
+  // legend
+  const cats = [['DNN','#7c3aed'],['CNN','#0ea5e9'],['CNN_AUG','#10b981'],['TL','#f59e0b']];
+  cats.forEach(([name,color],i)=>{
+    const lx = PAD + i*(W-PAD*2)/4;
+    ctx.beginPath(); ctx.arc(lx+6, 16, 4, 0, Math.PI*2);
+    ctx.fillStyle = color+'aa'; ctx.fill();
+    ctx.strokeStyle = color; ctx.lineWidth=1; ctx.stroke();
+    ctx.fillStyle='#6b6b88'; ctx.font='8px Space Mono,monospace';
+    ctx.fillText(name, lx+13, 20);
+  });
+}
+
+// ════════════════════════════════════════════════════════
+// TABLE
+// ════════════════════════════════════════════════════════
+const METRICS = ['Accuracy','Precision','Recall','F1','TPR','FPR','TNR','FNR'];
+
+function renderTable() {
+  const pageSize = parseInt(document.getElementById('pageSize').value);
+  const page = state.page;
+  const start = (page-1)*pageSize;
+  const end = Math.min(start+pageSize, filteredData.length);
+  const pageData = filteredData.slice(start, end);
+
+  // head
+  const head = document.getElementById('tableHead');
+  head.innerHTML = `
+    <th>Experiment ID</th>
+    <th>Model</th>
+    <th>Optimizer</th>
+    <th>LR</th>
+    <th>BS</th>
+    <th>Frozen</th>
+    ${METRICS.map(m=>`<th>${m}</th>`).join('')}
+  `;
+
+  // body
+  const body = document.getElementById('tableBody');
+  body.innerHTML = '';
+  const maxAcc = Math.max(...filteredData.map(d=>d.Accuracy));
+
+  pageData.forEach(d => {
+    const cat = getCategory(d.Model);
+    const modelColor = MODEL_COLORS[d.Model] || CAT_COLOR[cat];
+    const frozenTag = d.Frozen===true
+      ? '<span class="frozen-tag frozen-yes">Frozen</span>'
+      : d.Frozen===false
+      ? '<span class="frozen-tag frozen-no">Unfrozen</span>'
+      : '<span class="frozen-tag frozen-na">N/A</span>';
+    const catClass = TL_MODELS.includes(d.Model) ? 'badge-TL' : `badge-${d.Model}`;
+
+    const metricCells = METRICS.map(m => {
+      const v = d[m] ?? 0;
+      const pct = (v*100).toFixed(2);
+      const barColor = m==='FPR'||m==='FNR'
+        ? `linear-gradient(90deg, #f43f5e ${pct}%, transparent ${pct}%)`
+        : `linear-gradient(90deg, ${modelColor}66 ${pct}%, transparent ${pct}%)`;
+      return `<td class="metric-bar-cell">
+        <div class="inline-bar">
+          <div class="inline-track"><div class="inline-fill" style="width:${pct}%;background:${m==='FPR'||m==='FNR'?'#f43f5e':modelColor}"></div></div>
+          <span class="inline-val">${pct}%</span>
+        </div>
+      </td>`;
+    }).join('');
+
+    const row = document.createElement('tr');
+    row.style.cursor = 'pointer';
+    row.innerHTML = `
+      <td class="exp-id" title="${d.exp_id}">${d.exp_id}</td>
+      <td><span class="model-badge ${catClass}">${d.Model}</span></td>
+      <td style="font-family:'Space Mono',monospace;font-size:0.68rem">${d.Optimizer}</td>
+      <td style="font-family:'Space Mono',monospace;font-size:0.68rem;color:var(--muted)">${d.LR}</td>
+      <td style="font-family:'Space Mono',monospace;font-size:0.68rem;color:var(--muted)">${d.BatchSize}</td>
+      <td>${frozenTag}</td>
+      ${metricCells}
+    `;
+    row.onclick = () => openDetail(d);
+    body.appendChild(row);
+  });
+
+  // pagination
+  renderPagination(filteredData.length, pageSize, page);
+}
+
+function renderPagination(total, pageSize, current) {
+  const totalPages = Math.ceil(total / pageSize);
+  const pg = document.getElementById('pagination');
+
+  let pageButtons = '';
+  for (let i=1; i<=totalPages; i++) {
+    if (i===1 || i===totalPages || Math.abs(i-current)<=2) {
+      pageButtons += `<button class="page-btn ${i===current?'active':''}" onclick="changePage(${i})">${i}</button>`;
+    } else if (Math.abs(i-current)===3) {
+      pageButtons += `<button class="page-btn" disabled>…</button>`;
+    }
+  }
+
+  pg.innerHTML = `
+    <span>${(current-1)*pageSize+1}–${Math.min(current*pageSize,total)} of ${total}</span>
+    <div class="page-btns">
+      <button class="page-btn" onclick="changePage(${current-1})" ${current===1?'disabled':''}>←</button>
+      ${pageButtons}
+      <button class="page-btn" onclick="changePage(${current+1})" ${current===totalPages?'disabled':''}>→</button>
+    </div>`;
+}
+
+function changePage(p) {
+  const totalPages = Math.ceil(filteredData.length / parseInt(document.getElementById('pageSize').value));
+  state.page = Math.max(1, Math.min(p, totalPages));
+  renderTable();
+}
+
+// ════════════════════════════════════════════════════════
+// DETAIL PANEL
+// ════════════════════════════════════════════════════════
+function openDetail(d) {
+  document.getElementById('detailTitle').textContent = d.Model + ' — ' + d.Optimizer + ' LR=' + d.LR + ' BS=' + d.BatchSize;
+  document.getElementById('detailId').textContent = d.exp_id;
+
+  const cat = getCategory(d.Model);
+  const color = MODEL_COLORS[d.Model] || CAT_COLOR[cat];
+  const allMetrics = ['Accuracy','Precision','Recall','F1','TPR','FPR','TNR','FNR','Sensitivity','Specificity'];
+  const goodMetrics = new Set(['Accuracy','Precision','Recall','F1','TPR','TNR','Sensitivity','Specificity']);
+
+  document.getElementById('detailMetrics').innerHTML = allMetrics.map(m=>{
+    const v = d[m] ?? 0;
+    const isGood = goodMetrics.has(m);
+    const barColor = isGood ? color : '#f43f5e';
+    return `<div class="detail-metric">
+      <div class="detail-metric-label">${m}</div>
+      <div class="detail-metric-value" style="color:${barColor}">${(v*100).toFixed(2)}%</div>
+      <div class="detail-metric-bar" style="width:${(v*100).toFixed(1)}%;background:${barColor}"></div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('detailOverlay').classList.add('open');
+}
+
+function closeDetail(e) {
+  if (e.target === document.getElementById('detailOverlay'))
+    document.getElementById('detailOverlay').classList.remove('open');
+}
+function closeDetailBtn() {
+  document.getElementById('detailOverlay').classList.remove('open');
+}
+
+// ════════════════════════════════════════════════════════
+// INIT
+// ════════════════════════════════════════════════════════
+initChips();
+renderCompare();
+applyFilters();
+</script>
+</body>
+</html>
